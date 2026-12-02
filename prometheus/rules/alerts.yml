@@ -11,7 +11,7 @@ groups:
           description: "Prometheus has not been able to scrape {{ $labels.instance }} for more than 15 seconds."
 
       - alert: FestAppHighErrorRate
-        expr: job:http_errors:ratio1m{job="fest-app"} > 5
+        expr: job:http_errors:ratio1m{job="fest-app"} > 0.05
         for: 30s
         labels:
           severity: warning
