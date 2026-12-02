@@ -1,0 +1,14 @@
+groups:
+  - name: fest-app-recording
+    rules:
+      - record: job:http_requests:rate1m
+        expr: sum by (job) (rate(http_requests_total[1m]))
+
+      - record: job:http_errors:ratio1m
+        expr: |
+          sum by (job) (rate(http_requests_total{status=~"5.."}[1m]) or rate(http_requests_total[1m]) * 0)
+            /
+          sum by (job) (rate(http_requests_total[1m]))
+
+      - record: job:http_latency_p95:1m
+        expr: histogram_quantile(0.95, sum by (job, le) (rate(http_request_duration_seconds_bucket[1m])))

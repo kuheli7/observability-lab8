@@ -1,0 +1,91 @@
+# unit tests for the alert rules: fake series go in, the expected alerts must come out
+rule_files:
+  - ../rules/recording.yml
+  - ../rules/alerts.yml
+
+evaluation_interval: 5s
+
+tests:
+  # 1. the app stops answering scrapes
+  - interval: 5s
+    input_series:
+      - series: 'up{job="fest-app", instance="fest-app:8080"}'
+        values: '1 1 1 0x12'            # up for 15s, then down for 60s
+    alert_rule_test:
+      - eval_time: 25s                  # down for 10s only: still pending
+        alertname: FestAppDown
+        exp_alerts: []
+      - eval_time: 45s                  # down for 30s: firing
+        alertname: FestAppDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: fest-app
+              instance: fest-app:8080
+            exp_annotations:
+              summary: "Fest app is down"
+              description: "Prometheus has not been able to scrape fest-app:8080 for more than 15 seconds."
+
+  # 2. one request in ten fails with a 500
+  - interval: 5s
+    input_series:
+      - series: 'http_requests_total{job="fest-app", route="/events", method="GET", status="200"}'
+        values: '0+45x40'
+      - series: 'http_requests_total{job="fest-app", route="/events", method="GET", status="500"}'
+        values: '0+5x40'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: FestAppHighErrorRate
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: fest-app
+            exp_annotations:
+              summary: "More than 5% of requests are failing"
+              description: "10% of requests returned a 5xx error in the last minute."
+
+  # 3. a normal day: a few 404s, no 5xx, fast responses, so no alerts at all
+  - interval: 5s
+    input_series:
+      - series: 'up{job="fest-app", instance="fest-app:8080"}'
+        values: '1x40'
+      - series: 'http_requests_total{job="fest-app", route="/events", method="GET", status="200"}'
+        values: '0+48x40'
+      - series: 'http_requests_total{job="fest-app", route="/register", method="POST", status="404"}'
+        values: '0+2x40'
+      - series: 'http_request_duration_seconds_bucket{job="fest-app", route="/events", method="GET", le="0.1"}'
+        values: '0+49x40'
+      - series: 'http_request_duration_seconds_bucket{job="fest-app", route="/events", method="GET", le="0.5"}'
+        values: '0+50x40'
+      - series: 'http_request_duration_seconds_bucket{job="fest-app", route="/events", method="GET", le="+Inf"}'
+        values: '0+50x40'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: FestAppDown
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: FestAppHighErrorRate
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: FestAppHighLatency
+        exp_alerts: []
+
+  # 4. every request takes about 0.8 s
+  - interval: 5s
+    input_series:
+      - series: 'http_request_duration_seconds_bucket{job="fest-app", route="/events", method="GET", le="0.5"}'
+        values: '0x40'
+      - series: 'http_request_duration_seconds_bucket{job="fest-app", route="/events", method="GET", le="1"}'
+        values: '0+50x40'
+      - series: 'http_request_duration_seconds_bucket{job="fest-app", route="/events", method="GET", le="+Inf"}'
+        values: '0+50x40'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: FestAppHighLatency
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: fest-app
+            exp_annotations:
+              summary: "Requests are slow (p95 above 0.5 s)"
+              description: "95% of requests are finishing within 975ms, which is above the 0.5 s limit."

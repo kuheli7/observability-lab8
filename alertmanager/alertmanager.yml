@@ -1,0 +1,26 @@
+global:
+  smtp_smarthost: mailpit:1025          # Mailpit catches the mails, nothing leaves the laptop
+  smtp_from: alertmanager@example.com
+  smtp_require_tls: false
+
+route:
+  receiver: dev-team                    # default: warnings go to the developers
+  group_by: [alertname, job]
+  group_wait: 10s
+  group_interval: 30s
+  repeat_interval: 1h
+  routes:
+    - matchers: [severity="critical"]
+      receiver: on-call                 # critical alerts go to the on-call person
+      repeat_interval: 15m
+
+receivers:
+  - name: dev-team
+    email_configs:
+      - to: dev-team@example.com
+        send_resolved: true
+
+  - name: on-call
+    email_configs:
+      - to: on-call@example.com
+        send_resolved: true

@@ -1,0 +1,14 @@
+{
+  "name": "fest-app",
+  "version": "1.0.0",
+  "description": "College fest registration API instrumented with prom-client",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "loadgen": "node loadgen.js"
+  },
+  "dependencies": {
+    "prom-client": "^15.1.3"
+  }
+}

@@ -1,0 +1,29 @@
+groups:
+  - name: fest-app-alerts
+    rules:
+      - alert: FestAppDown
+        expr: up{job="fest-app"} == 0
+        for: 15s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Fest app is down"
+          description: "Prometheus has not been able to scrape {{ $labels.instance }} for more than 15 seconds."
+
+      - alert: FestAppHighErrorRate
+        expr: job:http_errors:ratio1m{job="fest-app"} > 0.05
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "More than 5% of requests are failing"
+          description: "{{ $value | humanizePercentage }} of requests returned a 5xx error in the last minute."
+
+      - alert: FestAppHighLatency
+        expr: job:http_latency_p95:1m{job="fest-app"} > 0.5
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Requests are slow (p95 above 0.5 s)"
+          description: "95% of requests are finishing within {{ $value | humanizeDuration }}, which is above the 0.5 s limit."
